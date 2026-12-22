@@ -14,6 +14,8 @@ No need for Docker, opening ports or tech skills. Your photos on your own comput
 ![Tor](https://img.shields.io/badge/Tor-Hidden%20Service%20v3-7D4698?logo=torproject&logoColor=white)
 ![Go](https://img.shields.io/badge/Go-00ADD8?logo=go&logoColor=white)
 ![License](https://img.shields.io/badge/license-AGPL--3.0-blue)
+[![Security](https://github.com/umbela-photos/umbela-server/actions/workflows/security.yml/badge.svg)](https://github.com/umbela-photos/umbela-server/actions/workflows/security.yml)
+[![Fuzz](https://github.com/umbela-photos/umbela-server/actions/workflows/fuzz.yml/badge.svg)](https://github.com/umbela-photos/umbela-server/actions/workflows/fuzz.yml)
 
 [**Download**](https://github.com/umbela-photos/umbela-server/releases/latest) · [**Get the app**](https://github.com/umbela-photos/umbela-app/releases/latest) · [**Docs**](#documentation) · [**Security**](docs/security.md)
 

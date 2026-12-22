@@ -51,7 +51,7 @@ func (r *AIRepository) SaveModel(ctx context.Context, m *models.AIModel) error {
 func (r *AIRepository) ReplaceFaceModels(ctx context.Context, m *models.AIModel, types ...models.ModelType) error {
 	return r.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
 		if _, err := tx.NewDelete().Model((*models.AIModel)(nil)).
-			Where("model_type IN (?)", bun.In(types)).
+			Where("model_type IN (?)", bun.List(types)).
 			Exec(ctx); err != nil {
 			return fmt.Errorf("removing face models: %w", err)
 		}
@@ -86,7 +86,7 @@ func (r *AIRepository) Models(ctx context.Context, types ...models.ModelType) ([
 	var found []*models.AIModel
 	err := r.db.NewSelect().
 		Model(&found).
-		Where("model_type IN (?)", bun.In(types)).
+		Where("model_type IN (?)", bun.List(types)).
 		OrderExpr("created_at, id").
 		Scan(ctx)
 	if err != nil {

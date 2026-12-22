@@ -111,7 +111,7 @@ func (r *FaceRepository) SaveScan(ctx context.Context, s ScanResult) error {
 		var modelIDs []string
 		if err := tx.NewSelect().Model((*models.AIModel)(nil)).
 			Column("id").
-			Where("model_type IN (?)", bun.In([]models.ModelType{models.ModelFaceDetection, models.ModelFaceEmbedding})).
+			Where("model_type IN (?)", bun.List([]models.ModelType{models.ModelFaceDetection, models.ModelFaceEmbedding})).
 			OrderExpr("id").
 			Scan(ctx, &modelIDs); err != nil {
 			return fmt.Errorf("reading the face models: %w", err)

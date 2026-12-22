@@ -1,0 +1,44 @@
+name: security
+on:
+  push:
+  pull_request:
+  schedule:
+    # New vulnerabilities appear without any commit.
+    - cron: '0 6 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  analysis:
+    runs-on: ubuntu-latest
+    env:
+      CGO_ENABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Compilation dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config libvips-dev
+
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
+      # G104 is left to staticcheck. G204, G304 and G703 flag paths and commands
+      # that the user chooses on their own computer. G112 and G302 are the Tor
+      # listener and its 0700 temp dir. G115 are lengths of keys and image sizes.
+      # G404 only shuffles the names of phones.
+      - name: gosec
+        run: >
+          go run github.com/securego/gosec/v2/cmd/gosec@v2.30.0
+          -exclude=G104,G112,G115,G204,G302,G304,G404,G703
+          -exclude-dir=internal/api/pb
+          ./...
+
+      - name: staticcheck
+        run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...

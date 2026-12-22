@@ -1,0 +1,56 @@
+name: fuzz
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: '0 4 * * 0'
+  workflow_dispatch:
+    inputs:
+      time:
+        description: Time for each target
+        default: 10m
+
+permissions:
+  contents: read
+
+env:
+  # Every push is quick; the weekly run and a manual one go deeper.
+  FUZZ_TIME: ${{ inputs.time || (github.event_name == 'schedule' && '10m') || '30s' }}
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    env:
+      CGO_ENABLED: "1"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { pkg: ./internal/crypto, target: FuzzBlobRoundTrip }
+          - { pkg: ./internal/crypto, target: FuzzDecryptBlob }
+          - { pkg: ./internal/crypto, target: FuzzBlobTamper }
+          - { pkg: ./internal/crypto, target: FuzzGCM }
+          - { pkg: ./internal/vault, target: FuzzOpenRow }
+          - { pkg: ./internal/vault, target: FuzzOpenSealed }
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Compilation dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config libvips-dev
+
+      - name: Fuzz
+        run: go test ${{ matrix.pkg }} -run '^$' -fuzz '^${{ matrix.target }}$' -fuzztime ${{ env.FUZZ_TIME }}
+
+      # The input that broke it, to replay it with go test.
+      - name: Failing input
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crash-${{ matrix.target }}
+          path: ${{ matrix.pkg }}/testdata/fuzz

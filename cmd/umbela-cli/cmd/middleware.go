@@ -53,7 +53,9 @@ func RequireAuth(next CommandRun) CommandRun {
         }()
 
 		salt, err := config.GetSalt()
-
+		if err != nil {
+			return err
+		}
 
 		KEK := crypto.DeriveKEK(username, passwordBytes, salt)
 
