@@ -4,6 +4,23 @@ Install Umbela first (see [Installation](install.md)).
 
 Run these from a terminal. **You never type your username on the command line**: every command asks for it, and then for your password, with the input hidden. Nothing sensitive stays in your shell history.
 
+## The window: umbela-desktop
+
+`umbela-desktop` does what the commands below do, with the same library: a server started by one of the two programs shows and stops in the other.
+
+| In the window | Command |
+|---|---|
+| **Create account** | `create` |
+| **Forgot your password?** | `recover` |
+| Library: **Add photos**, **Analyze**, **Add AI model**, **Export** | `add`, `apply-ai`, `add-ai-model`, `takeout` |
+| Phones: **Pair a phone**, **Remove** | `pair`, `remove-phone` |
+| **Start server** / **Server running** (hover to stop) | `start`, `stop` |
+| Server: **Start the server every time I log in** | `startup` |
+| Server: settings and **Reset server identity** | `update-config`, `fresh-start` |
+| Account: change username and password | `change-password` |
+
+It asks for your username and password once and stays signed in until you **Sign out** or close it. Closing the window does not stop the server. To choose folders it uses the file explorer of your system (on Linux it needs `zenity`; without it, a simpler one is shown).
+
 ## 1. Create your Vault
 
 ```bash
@@ -125,7 +142,7 @@ The **"Panic: stop server"** button of the app does the same from your phone and
 
 ## Where is my data?
 
-Everything lives in `~/.umbela` (`C:\Users\<you>\.umbela` on Windows). Set the `UMBELA_HOME` environment variable to use another folder. The folder is created for you if it does not exist.
+Everything lives in `~/.umbela` (`C:\Users\<you>\.umbela` on Windows). Set the `UMBELA_HOME` environment variable to use another folder. `~/.umbela` is created for you; a folder given in `UMBELA_HOME` has to exist already.
 
 ```text
 ~/.umbela/

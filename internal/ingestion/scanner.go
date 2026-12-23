@@ -64,7 +64,8 @@ func groupKey(root, dir, baseName string) string {
 
 // ScanDirectory groups the images in root, also the ones inside ZIP files,
 // which are read in place. The ZIP files stay open until close is called.
-func ScanDirectory(root string, lastDirIsAlbum bool) ([]*FileGroup, func(), error) {
+// onError hears about the ZIPs that could not be opened.
+func ScanDirectory(root string, lastDirIsAlbum bool, onError ...func(string)) ([]*FileGroup, func(), error) {
 	if _, err := os.Stat(root); err != nil {
 		return nil, nil, err
 	}
@@ -148,7 +149,11 @@ func ScanDirectory(root string, lastDirIsAlbum bool) ([]*FileGroup, func(), erro
 
 		r, err := zip.OpenReader(path)
 		if err != nil {
-			fmt.Printf("Error opening zip %v: %v\n", path, err)
+			message := fmt.Sprintf("Error opening zip %v: %v", path, err)
+			fmt.Println(message)
+			for _, report := range onError {
+				report(message)
+			}
 			return nil
 		}
 		readers = append(readers, r)

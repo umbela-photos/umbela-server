@@ -10,12 +10,13 @@ Open an issue with your operating system, the version, the steps to reproduce it
 
 ## Setup
 
-You need [Go](https://go.dev/dl/) (the version in `go.mod`), a C compiler, `pkg-config` and [libvips](https://www.libvips.org). To run the server you also need `tor`.
+You need [Go](https://go.dev/dl/) (the version in `go.mod`), a C compiler, `pkg-config` and [libvips](https://www.libvips.org). The window (`umbela-desktop`) also needs the development files of OpenGL, X11 and Wayland (`libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev` on Debian), and `go test ./...` builds it. To run the server you also need `tor`.
 
 ```bash
 git clone https://github.com/umbela-photos/umbela-server
 cd umbela-server
 CGO_ENABLED=1 go build -o umbela-cli ./cmd/umbela-cli
+CGO_ENABLED=1 go build -o umbela-desktop ./cmd/umbela-desktop
 ```
 
 Umbela keeps its data in `~/.umbela`. **While developing, point it somewhere else** so you never touch a real library:

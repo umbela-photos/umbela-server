@@ -7,9 +7,8 @@ import (
 	"os"
 	"slices"
 	"strings"
-	"umbela-server/internal/config"
+	"umbela-server/internal/core"
 	"umbela-server/internal/crypto"
-	"umbela-server/internal/vault"
 
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
@@ -52,28 +51,16 @@ func RequireAuth(next CommandRun) CommandRun {
             crypto.CleanBytes(passwordBytes)
         }()
 
-		salt, err := config.GetSalt()
+		KEK, userFolder, salt, err := core.Login(username, passwordBytes)
 		if err != nil {
-			return err
-		}
-
-		KEK := crypto.DeriveKEK(username, passwordBytes, salt)
-
-        userFolder, err := vault.FindUser(KEK)
-        if err!=nil{
 			return err
 		}
 
         fmt.Println("Logged in")
 
 		if cmd.Name() != "change-password" {
-			pending, err := vault.PendingKEK(userFolder, KEK)
-			if err != nil {
+			if err := core.CheckPending(userFolder, KEK); err != nil {
 				return err
-			}
-			if pending != nil {
-				crypto.CleanBytes(pending)
-				return fmt.Errorf("a password change was left halfway, run umbela-cli change-password to finish it")
 			}
 		}
 

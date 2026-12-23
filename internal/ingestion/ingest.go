@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"umbela-server/internal/core/progress"
 	"umbela-server/internal/image"
 
 	"github.com/schollz/progressbar/v3"
@@ -98,6 +99,7 @@ func IngestPhotos(ctx context.Context, groups []*FileGroup, processor *image.Pro
 	var errLogs []string
 	for res := range results {
 		_ = bar.Add(1)
+		progress.Step(ctx, "Adding photos", processed+skipped+failed+1, total)
 		if res.Err != nil {
 			errLogs = append(errLogs, fmt.Sprintf("error processing %s: %v", res.Group.ImagePath, res.Err))
 			failed++
@@ -114,10 +116,13 @@ func IngestPhotos(ctx context.Context, groups []*FileGroup, processor *image.Pro
 	if len(errLogs) > 0 {
 		for _, errStr := range errLogs {
 			fmt.Printf("%s\n", errStr)
+			progress.Log(ctx, errStr)
 		}
 	}
 
-	fmt.Printf("Ingest finalized: %d Processed, %d Duplicates/Skip, %d Errors\n", processed, skipped, failed)
+	summary := fmt.Sprintf("Ingest finalized: %d Processed, %d Duplicates/Skip, %d Errors", processed, skipped, failed)
+	fmt.Println(summary)
+	progress.Log(ctx, summary)
 }
 
 // processGroup life cycle of a photo being processed

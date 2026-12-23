@@ -1,0 +1,21 @@
+# The window. The libraries, the search model and Tor come with the umbela package.
+name: umbela-desktop
+arch: ${ARCH}
+version: ${VERSION}
+maintainer: Juan <65680050+juanavelar87@users.noreply.github.com>
+description: Umbela server with a window
+license: AGPL-3.0-only
+contents:
+  - src: dist/umbela-desktop
+    dst: /usr/bin/umbela-desktop
+  - src: packaging/linux/umbela-desktop.desktop
+    dst: /usr/share/applications/umbela-desktop.desktop
+  - src: packaging/linux/umbela.png
+    dst: /usr/share/icons/hicolor/512x512/apps/umbela.png
+overrides:
+  deb:
+    depends: [umbela, zenity, libgl1, libx11-6, libxcursor1, libxrandr2, libxinerama1, libxi6, libxxf86vm1, libwayland-client0, libwayland-cursor0, libwayland-egl1, libxkbcommon0]
+  rpm:
+    depends: [umbela, zenity, mesa-libGL, libX11, libXcursor, libXrandr, libXinerama, libXi, libXxf86vm, libwayland-client, libwayland-cursor, libwayland-egl, libxkbcommon]
+  archlinux:
+    depends: [umbela, zenity, libglvnd, libx11, libxcursor, libxrandr, libxinerama, libxi, libxxf86vm, wayland, libxkbcommon]

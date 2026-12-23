@@ -60,7 +60,8 @@ type GoogleMetadata struct {
 	} `json:"geoData"`
 }
 
-// NewProcessor initializes Govips
+// NewProcessor initializes Govips. It is never shut down: it cannot start again,
+// and the desktop program adds photos more than once.
 func NewProcessor(thumbWidth int, thumbHeight int, interWidth int, interHeight int) (*Processor, error) {
 	vips.LoggingSettings(nil, vips.LogLevelError)
 	err := vips.Startup(nil)
@@ -73,11 +74,6 @@ func NewProcessor(thumbWidth int, thumbHeight int, interWidth int, interHeight i
 		interWidth:  interWidth,
 		interHeight: interHeight,
 	}, nil
-}
-
-// Shutdown cleans the resources of govips. Use with defer after initializing.
-func (p *Processor) Shutdown() {
-	vips.Shutdown()
 }
 
 func (p *Processor) GenerateImageVersions(imageBytes []byte) (*ProcessResult, error) {

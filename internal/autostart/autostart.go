@@ -48,6 +48,9 @@ func Secret(userFolder string) ([]byte, error) {
 	return base64.StdEncoding.DecodeString(encoded)
 }
 
+// Enabled tells if the startup program of a user folder is registered.
+func Enabled(userFolder string) bool { return registered(id(userFolder)) }
+
 // Disable removes the startup program and the key. It does nothing if there are none.
 func Disable(userFolder string) error {
 	if !registered(id(userFolder)) {

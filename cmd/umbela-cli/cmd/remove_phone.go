@@ -2,11 +2,9 @@ package cmd
 
 import (
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
-	"time"
-	"umbela-server/internal/config"
+	"umbela-server/internal/core"
 	"umbela-server/internal/crypto"
 	"umbela-server/internal/daemon"
 
@@ -27,25 +25,19 @@ func RemovePhone(cmd *cobra.Command, args []string) error {
 	}
 	defer crypto.CleanBytes(secrets.KEK)
 
-	serverKeyCfg, err := config.LoadServerKeyConfig(secrets.VaultPath, secrets.KEK)
+	paired, err := core.LoadPhones(secrets.VaultPath, secrets.KEK)
 	if err != nil {
-		return fmt.Errorf("reading server key configuration: %w", err)
+		return err
 	}
-	defer crypto.CleanBytes(serverKeyCfg.SK, serverKeyCfg.PreSK)
-	crypto.CleanBytes(secrets.KEK)
+	defer paired.Close()
 
-	serverCfg, err := config.LoadServerConfig(serverKeyCfg.ServerPath, serverKeyCfg.SK, serverKeyCfg.PreSK)
-	if err != nil {
-		return fmt.Errorf("reading server configuration: %w", err)
-	}
-
-	phones := serverCfg.AuthorizedClients
+	phones := paired.Names()
 	if len(phones) == 0 {
 		fmt.Println("You have no paired phones")
 		return nil
 	}
-	for i, key := range phones {
-		fmt.Printf("%d. %s\n", i+1, serverCfg.ClientNames[key])
+	for i, name := range phones {
+		fmt.Printf("%d. %s\n", i+1, name)
 	}
 
 	text, err := readLine("\nWhich one do you want to remove? ")
@@ -57,8 +49,7 @@ func RemovePhone(cmd *cobra.Command, args []string) error {
 	if err != nil || n < 1 || n > len(phones) {
 		return fmt.Errorf("type a number between 1 and %d", len(phones))
 	}
-	key := phones[n-1]
-	name := serverCfg.ClientNames[key]
+	name := phones[n-1]
 
 	fmt.Printf("Remove %s? Press ENTER to confirm or Ctrl+C to cancel.\n", name)
 	for {
@@ -72,10 +63,8 @@ func RemovePhone(cmd *cobra.Command, args []string) error {
 		}
 	}
 
-	serverCfg.AuthorizedClients = slices.Delete(phones, n-1, n)
-	delete(serverCfg.ClientNames, key)
-	if err := serverCfg.Save(serverKeyCfg.SK); err != nil {
-		return fmt.Errorf("saving server configuration: %w", err)
+	if err := paired.Remove(n - 1); err != nil {
+		return err
 	}
 	fmt.Printf("%s removed\n", name)
 
@@ -85,19 +74,16 @@ func RemovePhone(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 	fmt.Println("Restarting your server...")
-	if err := daemon.Terminate(secrets.VaultPath, pid); err != nil {
-		return fmt.Errorf("the phone can connect until the server restarts, and it could not be stopped: %w", err)
-	}
-	if !daemon.WaitStopped(secrets.VaultPath, 20*time.Second) {
-		return fmt.Errorf("the phone can connect until the server restarts, and it did not stop after 20 seconds (pid %d)", pid)
-	}
-	if len(serverCfg.AuthorizedClients) == 0 {
-		fmt.Println("That was your last phone, so the server is stopped. Pair another one and run umbela-cli start.")
-		return nil
+	if err := paired.StopServer(pid); err != nil {
+		return err
 	}
 
 	// Not through start: it makes a new SK, and startup has this one in the keyring.
-	boot := encodeBoot(serverKeyCfg.SK, serverKeyCfg.PreSK, serverCfg.Path)
+	boot := paired.Boot()
+	if boot == nil {
+		fmt.Println("That was your last phone, so the server is stopped. Pair another one and run umbela-cli start.")
+		return nil
+	}
 	defer crypto.CleanBytes(boot)
 	return launchServer(cmd.Context(), secrets.VaultPath, boot)
 }

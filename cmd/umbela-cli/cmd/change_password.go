@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"os"
 	"strings"
-	"time"
 	"umbela-server/internal/config"
+	"umbela-server/internal/core"
 	"umbela-server/internal/crypto"
 	"umbela-server/internal/daemon"
 	"umbela-server/internal/vault"
@@ -47,10 +47,10 @@ func Recover(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	KEK, err := crypto.DecodeBase58(strings.Join(strings.Fields(string(text)), ""))
+	KEK, err := core.ParseRecoveryKey(text)
 	crypto.CleanBytes(text)
-	if err != nil || len(KEK) != 32 {
-		return fmt.Errorf("that is not a recovery key")
+	if err != nil {
+		return err
 	}
 	defer crypto.CleanBytes(KEK)
 
@@ -66,11 +66,8 @@ func Recover(cmd *cobra.Command, args []string) error {
 	// stop asks for the password, which is what was forgotten.
 	if pid, ok := daemon.Running(vaultPath); ok {
 		fmt.Println("Stopping your server...")
-		if err := daemon.Terminate(vaultPath, pid); err != nil {
-			return fmt.Errorf("stopping server: %w", err)
-		}
-		if !daemon.WaitStopped(vaultPath, 20*time.Second) {
-			return fmt.Errorf("server did not stop after 20 seconds (pid %d)", pid)
+		if err := core.Terminate(vaultPath, pid); err != nil {
+			return err
 		}
 	}
 	return changeCredentials(cmd.Context(), vaultPath, KEK, salt)
@@ -79,27 +76,20 @@ func Recover(cmd *cobra.Command, args []string) error {
 // changeCredentials asks for the new username and password, unless a change was
 // cut short and only has to finish, and encrypts the vault with them.
 func changeCredentials(ctx context.Context, vaultPath string, oldKEK, salt []byte) error {
-	// The lock of the server, so it cannot start in the middle.
-	if err := daemon.Acquire(vaultPath); err != nil {
-		return err
-	}
-	defer daemon.Release(vaultPath)
-
-	newKEK, err := vault.PendingKEK(vaultPath, oldKEK)
+	newKEK, err := core.ChangeCredentials(ctx, vaultPath, oldKEK, func(pending []byte) (newKEK []byte, err error) {
+		if pending != nil {
+			fmt.Println("Finishing the password change that was left halfway, with the new credentials you chose then")
+			newKEK = pending
+		} else if newKEK, err = readNewKEK(salt); err != nil {
+			return nil, err
+		}
+		fmt.Println("This can take a while. If it is interrupted, run this command again to finish.")
+		return newKEK, nil
+	})
 	if err != nil {
 		return err
 	}
-	if newKEK != nil {
-		fmt.Println("Finishing the password change that was left halfway, with the new credentials you chose then")
-	} else if newKEK, err = readNewKEK(salt); err != nil {
-		return err
-	}
 	defer crypto.CleanBytes(newKEK)
-
-	fmt.Println("This can take a while. If it is interrupted, run this command again to finish.")
-	if err := vault.ChangeKEK(ctx, vaultPath, oldKEK, newKEK); err != nil {
-		return err
-	}
 
 	if err := showRecoveryKey(newKEK); err != nil {
 		return err
@@ -129,12 +119,7 @@ func readNewKEK(salt []byte) ([]byte, error) {
 		return nil, fmt.Errorf("Passwords didn't match")
 	}
 
-	KEK := crypto.DeriveKEK(username, password, salt)
-	if _, err := vault.FindUser(KEK); err == nil {
-		crypto.CleanBytes(KEK)
-		return nil, vault.ErrUserAlreadyExists
-	}
-	return KEK, nil
+	return core.NewKEK(username, password, salt)
 }
 
 // showRecoveryKey shows the KEK in base58 until Enter is pressed. It uses the

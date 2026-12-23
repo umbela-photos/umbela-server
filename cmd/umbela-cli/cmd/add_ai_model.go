@@ -3,10 +3,8 @@ package cmd
 import (
 	"fmt"
 	"path/filepath"
-	"strings"
-	"umbela-server/internal/config"
+	"umbela-server/internal/core"
 	"umbela-server/internal/crypto"
-	"umbela-server/internal/vault"
 
 	"github.com/spf13/cobra"
 )
@@ -43,24 +41,9 @@ func AddAIModel(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return fmt.Errorf("converting to absolute path: %w", err)
 	}
-	name := modelName
-	if name == "" {
-		name = strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
-	}
 
-	serverKeyCfg, err := config.LoadServerKeyConfig(userSecrets.VaultPath, userSecrets.KEK)
-	if err != nil {
-		return fmt.Errorf("reading server key configuration: %w", err)
-	}
-	defer crypto.CleanBytes(serverKeyCfg.SK, serverKeyCfg.PreSK)
-
-	serverCfg, err := config.LoadServerConfig(serverKeyCfg.ServerPath, serverKeyCfg.SK, serverKeyCfg.PreSK)
-	if err != nil {
-		return fmt.Errorf("reading server configuration: %w", err)
-	}
-
-	model, err := vault.AddModel(ctx, serverCfg.DBPath, serverCfg.FilesDir, path, name,
-		modelType == "detection", modelThreshold, userSecrets.KEK)
+	model, err := core.AddAIModel(ctx, userSecrets.VaultPath, userSecrets.KEK, path, modelName,
+		modelType == "detection", modelThreshold)
 	if err != nil {
 		return err
 	}

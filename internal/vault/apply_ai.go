@@ -14,6 +14,7 @@ import (
 
 	"umbela-server/internal/ai"
 	pb "umbela-server/internal/api/pb"
+	"umbela-server/internal/core/progress"
 	"umbela-server/internal/crypto"
 	"umbela-server/internal/faces"
 	"umbela-server/internal/image"
@@ -117,7 +118,7 @@ func (m *modelSet) Close() {
 }
 
 // loadModels loads the bundled models and those of the user.
-func (a *photoAdder) loadModels(l *library) (*modelSet, error) {
+func (a *photoAdder) loadModels(ctx context.Context, l *library) (*modelSet, error) {
 	engine, err := faces.NewEngine(faces.LibraryPath())
 	if err != nil {
 		return nil, err
@@ -127,6 +128,7 @@ func (a *photoAdder) loadModels(l *library) (*modelSet, error) {
 	// Without the search model the rest still runs.
 	if dir, err := search.ModelsDir(); err != nil {
 		fmt.Printf("Search is off: %v\n", err)
+		progress.Log(ctx, fmt.Sprintf("Search is off: %v", err))
 	} else if m.search, err = search.NewImageEncoder(filepath.Join(dir, search.ImageModelFile)); err != nil {
 		m.Close()
 		return nil, err
@@ -136,6 +138,7 @@ func (a *photoAdder) loadModels(l *library) (*modelSet, error) {
 		labeler, err := a.loadModel(item)
 		if err != nil {
 			fmt.Printf("Model %q is off: %v\n", item.Name, err)
+			progress.Log(ctx, fmt.Sprintf("Model %q is off: %v", item.Name, err))
 			continue
 		}
 		m.own[id] = labeler
@@ -202,7 +205,7 @@ func (a *photoAdder) decode(ctx context.Context, l *library, ids []string) <-cha
 		go func() {
 			for id := range jobs {
 				select {
-				case out <- a.decodePhoto(id, l.photos[id]):
+				case out <- a.decodePhoto(ctx, id, l.photos[id]):
 				case <-ctx.Done():
 					return
 				}
@@ -222,7 +225,7 @@ func (a *photoAdder) decode(ctx context.Context, l *library, ids []string) <-cha
 	return out
 }
 
-func (a *photoAdder) decodePhoto(id string, photo *pb.PhotoItem) decoded {
+func (a *photoAdder) decodePhoto(ctx context.Context, id string, photo *pb.PhotoItem) decoded {
 	sealed, err := a.vault.ReadFile(photo.OrigName)
 	if err != nil {
 		return decoded{id: id, err: fmt.Errorf("reading photo: %w", err)}
@@ -236,6 +239,7 @@ func (a *photoAdder) decodePhoto(id string, photo *pb.PhotoItem) decoded {
 	img, err := image.Decode(plain, aiMaxSide)
 	if err != nil {
 		fmt.Printf("\n%s: %v\n", photo.Filename, err)
+		progress.Log(ctx, fmt.Sprintf("%s: %v", photo.Filename, err))
 		return decoded{id: id}
 	}
 	return decoded{id: id, img: img}
@@ -254,7 +258,7 @@ func (a *photoAdder) applyAI(ctx context.Context, only []string) error {
 		}
 	}
 
-	m, err := a.loadModels(l)
+	m, err := a.loadModels(ctx, l)
 	if err != nil {
 		return err
 	}
@@ -269,6 +273,7 @@ func (a *photoAdder) applyAI(ctx context.Context, only []string) error {
 	}
 	if len(pending) == 0 {
 		fmt.Println("Every photo is already analyzed")
+		progress.Log(ctx, "Every photo is already analyzed")
 		return nil
 	}
 
@@ -277,7 +282,8 @@ func (a *photoAdder) applyAI(ctx context.Context, only []string) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	photos := a.decode(ctx, l, pending)
-	for range pending {
+	for done := range pending {
+		progress.Step(ctx, "Analyzing photos", done, len(pending))
 		var photo decoded
 		select {
 		case photo = <-photos:
@@ -290,6 +296,7 @@ func (a *photoAdder) applyAI(ctx context.Context, only []string) error {
 		}
 		if err != nil {
 			fmt.Printf("\nerror analyzing %s: %v\n", l.photos[photo.id].Filename, err)
+			progress.Log(ctx, fmt.Sprintf("error analyzing %s: %v", l.photos[photo.id].Filename, err))
 		}
 		_ = bar.Add(1)
 	}

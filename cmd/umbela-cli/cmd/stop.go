@@ -3,8 +3,8 @@ package cmd
 import (
 	"fmt"
 	"os"
-	"time"
 	"umbela-server/internal/autostart"
+	"umbela-server/internal/core"
 	"umbela-server/internal/crypto"
 	"umbela-server/internal/daemon"
 
@@ -35,13 +35,8 @@ func StopServer(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("server is not running")
 	}
 
-	if err := daemon.Terminate(secrets.VaultPath, pid); err != nil {
-		return fmt.Errorf("stopping server: %w", err)
-	}
-
-	// The server closes the database and Tor before it exits, so give it time.
-	if !daemon.WaitStopped(secrets.VaultPath, 20*time.Second) {
-		return fmt.Errorf("server did not stop after 20 seconds (pid %d)", pid)
+	if err := core.Terminate(secrets.VaultPath, pid); err != nil {
+		return err
 	}
 
 	fmt.Println("Server stopped")

@@ -11,6 +11,7 @@ import (
 
 	pb "umbela-server/internal/api/pb"
 	"umbela-server/internal/config"
+	"umbela-server/internal/core/progress"
 	"umbela-server/internal/crypto"
 
 	"github.com/schollz/progressbar/v3"
@@ -127,7 +128,8 @@ func ChangeKEK(ctx context.Context, userPath string, oldKEK, newKEK []byte) erro
 	}
 
 	bar := progressbar.Default(int64(len(photos)), "Encrypting photos")
-	for _, row := range photos {
+	for done, row := range photos {
+		progress.Step(ctx, "Encrypting photos", done, len(photos))
 		if err := ctx.Err(); err != nil {
 			return err
 		}

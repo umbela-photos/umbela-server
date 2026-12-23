@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	pb "umbela-server/internal/api/pb"
+	"umbela-server/internal/core/progress"
 	"umbela-server/internal/crypto"
 )
 
@@ -93,10 +94,11 @@ func Takeout(ctx context.Context, dbPath, filesDir, outDir string, KEK []byte, o
 	// Without the extension, so a JSON cannot belong to two photos.
 	taken := map[string]bool{}
 	failed := 0
-	for _, photo := range photos {
+	for done, photo := range photos {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
+		progress.Step(ctx, "Exporting photos", done, len(photos))
 		name := path.Base(strings.ReplaceAll(photo.Filename, `\`, "/"))
 		if name == "." || name == ".." || name == "/" {
 			name = photo.OrigName
@@ -111,11 +113,14 @@ func Takeout(ctx context.Context, dbPath, filesDir, outDir string, KEK []byte, o
 
 		if err := userVault.takeoutPhoto(out, stem+ext, photo, albums, KEK); err != nil {
 			fmt.Printf("%s: %v\n", photo.Filename, err)
+			progress.Log(ctx, fmt.Sprintf("%s: %v", photo.Filename, err))
 			failed++
 		}
 	}
 
-	fmt.Printf("%d photos saved in %s\n", len(photos)-failed, outDir)
+	summary := fmt.Sprintf("%d photos saved in %s", len(photos)-failed, outDir)
+	fmt.Println(summary)
+	progress.Log(ctx, summary)
 	if failed > 0 {
 		return fmt.Errorf("%d photos could not be saved", failed)
 	}

@@ -3,9 +3,8 @@ package cmd
 import (
 	"fmt"
 	"path/filepath"
-	"umbela-server/internal/config"
+	"umbela-server/internal/core"
 	"umbela-server/internal/crypto"
-	"umbela-server/internal/vault"
 
 	"github.com/spf13/cobra"
 )
@@ -35,23 +34,7 @@ func AddImages(cmd *cobra.Command, args []string) error {
 	}
 	fmt.Printf("Processing images in path: %v\n", addImagesPath)
 
-	serverKeyCfg, err := config.LoadServerKeyConfig(userSecrets.VaultPath, userSecrets.KEK)
-	if err != nil {
-		return fmt.Errorf("reading server key configuration: %w", err)
-	}
-	defer crypto.CleanBytes(serverKeyCfg.SK, serverKeyCfg.PreSK)
-
-	serverCfg, err := config.LoadServerConfig(serverKeyCfg.ServerPath, serverKeyCfg.SK, serverKeyCfg.PreSK)
-	if err != nil {
-		return fmt.Errorf("reading server configuration: %w", err)
-	}
-
-	err = vault.AddPhotos(ctx, serverCfg.DBPath, serverCfg.FilesDir, addImagesPath, !noAlbums, userSecrets.KEK, serverCfg.OldFilesDirs...)
-	if err != nil {
-		return err
-	}
-
-	return nil
+	return core.AddImages(ctx, userSecrets.VaultPath, userSecrets.KEK, addImagesPath, !noAlbums)
 }
 
 func init() {

@@ -43,6 +43,8 @@ You don't need to be a sysadmin to own your photos.
    umbela-cli start                    # and you're online
    ```
 
+**Rather not use a terminal?** `umbela-desktop` does all of this in a window: create your library, add photos, pair your phone and press **Start server** ([the window](docs/usage.md#the-window-umbela-desktop)).
+
 That's it. The first `start` can take a few minutes while Tor publishes your address. To have it start every time you log in, use [`umbela-cli startup`](docs/usage.md#6-start-at-login-optional).
 
 **No Docker · No monthly plan · No domain to buy · No router settings · No config files**
@@ -110,6 +112,8 @@ Each folder with a design worth explaining has its own README.
 | Path | Responsibility |
 |---|---|
 | `cmd/umbela-cli` | [Cobra](https://github.com/spf13/cobra) CLI: `create`, `add`, `pair`, `remove-phone`, `start`, `stop`, `startup`, `fresh-start`, `takeout`, `update-config`, `change-password` and `recover`. |
+| `cmd/umbela-desktop` | The same in a window, built with [Fyne](https://fyne.io). |
+| `internal/core` | What the CLI and the window share. |
 | [`internal/vault`](internal/vault/README.md) | A user's encrypted rows and files, and `add`. |
 | [`internal/crypto`](internal/crypto/README.md) | Argon2id, AES-256-GCM, the encrypted format (the same as the app's), hashes and memory cleaning. |
 | [`internal/tor`](internal/tor/README.md) | Embedded Tor, the `.onion` service and one hop mode. |
@@ -132,6 +136,7 @@ Each folder with a design worth explaining has its own README.
 |---|---|
 | **Language** | [Go](https://go.dev/) |
 | **CLI framework** | [Cobra](https://github.com/spf13/cobra) |
+| **Window** | [Fyne](https://fyne.io) |
 | **API** | [Connect](https://connectrpc.com) and Protocol Buffers |
 | **Database** | SQLite (WAL mode) with [Bun](https://github.com/uptrace/bun) |
 | **Images** | [libvips](https://www.libvips.org) through govips |

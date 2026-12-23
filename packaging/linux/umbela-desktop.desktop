@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Umbela Server
+Comment=Your private photo server
+Exec=umbela-desktop
+Icon=umbela
+Terminal=false
+Categories=Graphics;Photography;

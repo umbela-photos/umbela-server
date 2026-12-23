@@ -11,6 +11,7 @@ import (
 	"uuid"
 
 	pb "umbela-server/internal/api/pb"
+	"umbela-server/internal/core/progress"
 	"umbela-server/internal/crypto"
 	"umbela-server/internal/image"
 	"umbela-server/internal/ingestion"
@@ -36,7 +37,9 @@ func AddPhotos(ctx context.Context, dbPath, filesDir, addImagesPath string, last
 		return err
 	}
 
-	directoryFileGroups, closeZips, err := ingestion.ScanDirectory(addImagesPath, lastDirIsAlbum)
+	directoryFileGroups, closeZips, err := ingestion.ScanDirectory(addImagesPath, lastDirIsAlbum, func(message string) {
+		progress.Log(ctx, message)
+	})
 	if err != nil {
 		return err
 	}
@@ -46,7 +49,6 @@ func AddPhotos(ctx context.Context, dbPath, filesDir, addImagesPath string, last
 	if err != nil {
 		return err
 	}
-	defer processor.Shutdown()
 
 	ingestion.IngestPhotos(ctx, directoryFileGroups, processor, adder, false)
 
@@ -54,6 +56,7 @@ func AddPhotos(ctx context.Context, dbPath, filesDir, addImagesPath string, last
 	if len(adder.added) > 0 {
 		if err := adder.applyAI(ctx, adder.added); err != nil {
 			fmt.Printf("The photos were added but not analyzed, run apply-ai later: %v\n", err)
+			progress.Log(ctx, fmt.Sprintf("The photos were added but not analyzed, analyze them later: %v", err))
 		}
 	}
 	return nil

@@ -2,7 +2,7 @@
 
 ## Downloads
 
-These links always point to the latest version:
+There are two programs, which work on the same library: `umbela-cli`, for the terminal, and `umbela-desktop`, the same in a window. These links always point to the latest version of `umbela-cli`:
 
 | System | Download |
 |---|---|
@@ -11,6 +11,16 @@ These links always point to the latest version:
 | macOS Apple Silicon | [umbela-cli-darwin-arm64.tar.gz](https://github.com/umbela-photos/umbela-server/releases/latest/download/umbela-cli-darwin-arm64.tar.gz) |
 | Windows x86-64 | [umbela-cli-windows-amd64.zip](https://github.com/umbela-photos/umbela-server/releases/latest/download/umbela-cli-windows-amd64.zip) |
 | Debian / Ubuntu (`.deb`), Fedora (`.rpm`), Arch (`.pkg.tar.zst`) | Their file names include the version, so pick them from the [**Releases**](https://github.com/umbela-photos/umbela-server/releases/latest) page. |
+
+And of `umbela-desktop`:
+
+| System | Download |
+|---|---|
+| Linux x86-64 | [umbela-desktop-linux-amd64.tar.gz](https://github.com/umbela-photos/umbela-server/releases/latest/download/umbela-desktop-linux-amd64.tar.gz) |
+| Linux ARM64 / Raspberry Pi | [umbela-desktop-linux-arm64.tar.gz](https://github.com/umbela-photos/umbela-server/releases/latest/download/umbela-desktop-linux-arm64.tar.gz) |
+| macOS Apple Silicon | [umbela-desktop-darwin-arm64.zip](https://github.com/umbela-photos/umbela-server/releases/latest/download/umbela-desktop-darwin-arm64.zip) |
+| Windows x86-64 | [umbela-desktop-windows-amd64.zip](https://github.com/umbela-photos/umbela-server/releases/latest/download/umbela-desktop-windows-amd64.zip) |
+| Debian / Ubuntu, Fedora, Arch | The `umbela-desktop` package of the [**Releases**](https://github.com/umbela-photos/umbela-server/releases/latest) page. |
 
 Every file shows its SHA-256 on the release page; compare it with your download before running it.
 
@@ -97,6 +107,16 @@ Use `apt install ./file.deb` rather than `dpkg -i`, which does not download depe
 
 The packages also install the ONNX Runtime library used by the AI models in `/usr/lib/umbela`, and the search model in `/usr/lib/umbela/models`.
 
+For the window, install the `umbela-desktop` package too. It needs the `umbela` package, which has the libraries and the search model:
+
+```bash
+sudo apt install ./umbela_*.deb ./umbela-desktop_*.deb                      # Debian, Ubuntu
+sudo dnf install ./umbela-*.rpm                                             # Fedora, with both files downloaded
+sudo pacman -U ./umbela-*.pkg.tar.zst                                       # Arch, with both files downloaded
+```
+
+The plain download `umbela-desktop-linux-<arch>.tar.gz` installs like the one below, with `umbela-desktop` instead of `umbela-cli`. It also needs OpenGL and `zenity` (to choose folders), and brings `umbela-desktop.desktop` and `umbela.png` for the applications menu.
+
 If you prefer the plain download (`umbela-cli-linux-<arch>.tar.gz`), install libvips and Tor (the `tor` package) with your package manager, then:
 
 ```bash
@@ -132,6 +152,12 @@ sudo cp -R models /usr/local/lib/umbela/
    sudo xattr -dr com.apple.quarantine /usr/local/bin/umbela-cli /usr/local/lib/umbela
    ```
 
+4. For the window, extract `umbela-desktop-darwin-arm64.zip` and move `Umbela.app` to Applications. It has the models inside; it also needs `brew install vips tor`. It is not notarized, so remove the quarantine flag:
+
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/Umbela.app
+   ```
+
 > **Intel Macs:** there is no download. ONNX Runtime does not publish a macOS Intel build and GitHub is retiring those runners. You can still [build it from source](#building-from-source).
 
 ## Windows
@@ -151,11 +177,13 @@ Then run it:
 .\umbela-cli.exe create
 ```
 
+For the window, extract `umbela-desktop-windows-amd64.zip` the same way and open `umbela-desktop.exe`. It has everything inside too.
+
 To run `umbela-cli` from any folder, add that folder to your `PATH`. Your data is kept in `C:\Users\<you>\.umbela`.
 
 > The program is not signed yet, so Windows SmartScreen may show "Windows protected your PC". Choose **More info** and then **Run anyway**. Antivirus software may also warn about it because it starts Tor; the source code and the build are public in this repository.
 
-Keep `umbela-cli.exe` together with the other files of the zip: it looks for `tor\tor.exe`, `data\`, `models\` and the DLLs next to itself.
+Keep each program together with the other files of its zip: it looks for `tor\tor.exe`, `data\`, `models\` and the DLLs next to itself.
 
 ## Building from source
 
@@ -163,6 +191,12 @@ You need Go (the version in `go.mod`), a C compiler, `pkg-config`, and the libvi
 
 ```bash
 CGO_ENABLED=1 go build -o umbela-cli ./cmd/umbela-cli
+```
+
+The window also needs the development files of OpenGL, X11 and Wayland (`libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev` on Debian):
+
+```bash
+CGO_ENABLED=1 go build -o umbela-desktop ./cmd/umbela-desktop
 ```
 
 Analyzing photos also needs the ONNX Runtime shared library, version 1.31.0 exactly, from the [official releases](https://github.com/microsoft/onnxruntime/releases/tag/v1.31.0); the release builds take it from there and check it against a pinned SHA-256 (see `.github/workflows/release.yml`). Point `UMBELA_ORT_LIB` to the file. Without it `add` still adds the photos, but they are not analyzed. Umbela turns off ONNX Runtime telemetry on startup.

@@ -1,10 +1,8 @@
 package cmd
 
 import (
-	"fmt"
-	"umbela-server/internal/config"
+	"umbela-server/internal/core"
 	"umbela-server/internal/crypto"
-	"umbela-server/internal/vault"
 
 	"github.com/spf13/cobra"
 )
@@ -24,18 +22,7 @@ func ApplyAI(cmd *cobra.Command, args []string) error {
 	}
 	defer crypto.CleanBytes(userSecrets.KEK)
 
-	serverKeyCfg, err := config.LoadServerKeyConfig(userSecrets.VaultPath, userSecrets.KEK)
-	if err != nil {
-		return fmt.Errorf("reading server key configuration: %w", err)
-	}
-	defer crypto.CleanBytes(serverKeyCfg.SK, serverKeyCfg.PreSK)
-
-	serverCfg, err := config.LoadServerConfig(serverKeyCfg.ServerPath, serverKeyCfg.SK, serverKeyCfg.PreSK)
-	if err != nil {
-		return fmt.Errorf("reading server configuration: %w", err)
-	}
-
-	return vault.ApplyAI(ctx, serverCfg.DBPath, serverCfg.FilesDir, userSecrets.KEK, serverCfg.OldFilesDirs...)
+	return core.ApplyAI(ctx, userSecrets.VaultPath, userSecrets.KEK)
 }
 
 func init() {

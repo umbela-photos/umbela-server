@@ -56,7 +56,7 @@ SK  ──AES-256-GCM──▶ server.bin ─────▶ onion key, identity
 | Secret | Created by | Server | Phone |
 |---|---|---|---|
 | Password | You | Never stored | Never stored |
-| KEK | Derived from username and password | Only while `create` or `add` run. Never on disk, never received from the network | Secure storage |
+| KEK | Derived from username and password | Only while a command runs, or while you are signed in to `umbela-desktop`. Never on disk, never received from the network | Secure storage |
 | Server key (SK) | `create`, a new one on every `start`, `startup` and `fresh-start` | In the key file, and in the OS keyring while `startup` is on | Never |
 | Onion private key | `create` | In `server.bin` | Never |
 | Identity secret | `create` | In `server.bin` | Secure storage |
@@ -156,6 +156,7 @@ The token does not protect against whoever controls the server's computer: they 
 - `start` reads the key file and `server.bin` with the KEK, rotates the SK and wipes the KEK. It passes the SK (and the previous one, if a rotation was left half done) and the name of `server.bin` to the background server through a pipe (`stdin`), never as an argument, so they do not show in the process list. **The background server never receives the KEK.**
 - The server holds the onion key, the identity secret and the TLS key in memory until `stop`. It never holds a key of your library.
 - `create` and `add` hold the library keys while they run, and `add` reads your photos in plaintext.
+- `umbela-desktop` holds the KEK in memory from sign in until **Sign out** or until it closes, and protects its memory like the background server does. What you type in its password fields cannot be wiped. **Copy link** when pairing puts the private key of that phone in the clipboard.
 - Overwriting keys is best effort. Go and Dart can keep copies that the program cannot reach, and the operating system can write memory to swap.
 - Tor runs with a temporary data folder (mode `0700`) that is deleted when the server stops. The onion key is given to Tor through its control port, not as a file.
 

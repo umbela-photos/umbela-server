@@ -2,22 +2,18 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/signal"
-	"strings"
 	"syscall"
-	"time"
 	"umbela-server/internal/autostart"
-	"umbela-server/internal/config"
+	"umbela-server/internal/core"
 	"umbela-server/internal/crypto"
 	"umbela-server/internal/daemon"
 
 	"github.com/spf13/cobra"
 )
-
-// bootTimeout is how long the startup program waits for the onion service.
-const bootTimeout = 5 * time.Minute
 
 // bootFolder is only set when the operating system runs the startup program.
 var bootFolder string
@@ -48,22 +44,13 @@ func EnableStartup(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("server is already running (pid %d), stop it first", pid)
 	}
 
-	serverKeyCfg, err := config.LoadServerKeyConfig(secrets.VaultPath, secrets.KEK)
+	boot, rotateErr, err := core.PrepareStart(secrets.VaultPath, secrets.KEK)
+	if rotateErr != nil {
+		fmt.Fprintf(os.Stderr, "warning: could not rotate server key: %v\n", rotateErr)
+	}
 	if err != nil {
-		return fmt.Errorf("reading server key configuration: %w", err)
+		return err
 	}
-	defer crypto.CleanBytes(serverKeyCfg.SK, serverKeyCfg.PreSK)
-
-	serverCfg, err := config.LoadServerConfig(serverKeyCfg.ServerPath, serverKeyCfg.SK, serverKeyCfg.PreSK)
-	if err != nil {
-		return fmt.Errorf("reading server configuration: %w", err)
-	}
-	if err := serverCfg.RotateSK(secrets.KEK, serverKeyCfg); err != nil {
-		fmt.Fprintf(os.Stderr, "warning: could not rotate server key: %v\n", err)
-	}
-	crypto.CleanBytes(secrets.KEK)
-
-	boot := encodeBoot(serverKeyCfg.SK, serverKeyCfg.PreSK, serverCfg.Path)
 	defer crypto.CleanBytes(boot)
 
 	if err := autostart.Enable(secrets.VaultPath, boot); err != nil {
@@ -77,51 +64,33 @@ func EnableStartup(cmd *cobra.Command, args []string) error {
 // bootServer is the startup program: it reads the key from the keyring and launches the
 // background server, the same way start does.
 func bootServer(ctx context.Context, vaultPath string) error {
-	if _, ok := daemon.Running(vaultPath); ok {
-		return nil
-	}
-
-	boot, err := autostart.Secret(vaultPath)
-	if err != nil {
-		return fmt.Errorf("reading startup key (run umbela-cli startup again): %w", err)
-	}
-	defer crypto.CleanBytes(boot)
-
-	return launchServer(ctx, vaultPath, boot)
-}
-
-// launchServer starts the background server with what encodeBoot packed and waits
-// until the onion service is running.
-func launchServer(ctx context.Context, vaultPath string, boot []byte) error {
-	child, err := daemon.Spawn(boot, "start", "--daemon")
-	if err != nil {
-		return err
-	}
-
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	timeout := time.After(bootTimeout)
 
-	var output []string
-	for {
-		select {
-		case <-ctx.Done():
-			child.Stop(vaultPath)
-			return fmt.Errorf("startup cancelled")
-		case <-timeout:
-			child.Stop(vaultPath)
-			return fmt.Errorf("server did not start in %s:\n%s", bootTimeout, strings.Join(output, "\n"))
-		case line, open := <-child.Lines:
-			if !open {
-				return fmt.Errorf("server stopped while starting:\n%s", strings.Join(output, "\n"))
-			}
-			output = append(output, line)
-			if strings.Contains(line, readyMarker) {
-				fmt.Println("Onion service running in the background")
-				return nil
-			}
-		}
+	started, err := core.BootServer(ctx, vaultPath)
+	return reportLaunch(started, err)
+}
+
+// launchServer starts the background server with what core packed and waits
+// until the onion service is running.
+func launchServer(ctx context.Context, vaultPath string, boot []byte) error {
+	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	ctx, cancel := context.WithTimeout(ctx, core.BootTimeout)
+	defer cancel()
+
+	err := core.Launch(ctx, vaultPath, boot)
+	return reportLaunch(err == nil, err)
+}
+
+func reportLaunch(started bool, err error) error {
+	if errors.Is(err, context.Canceled) {
+		return fmt.Errorf("startup cancelled")
 	}
+	if started {
+		fmt.Println("Onion service running in the background")
+	}
+	return err
 }
 
 func init() {
