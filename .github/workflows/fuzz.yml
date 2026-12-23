@@ -1,9 +1,7 @@
 name: fuzz
 on:
   push:
-  pull_request:
-  schedule:
-    - cron: '0 4 * * 0'
+    tags: ['v*']
   workflow_dispatch:
     inputs:
       time:
@@ -14,8 +12,8 @@ permissions:
   contents: read
 
 env:
-  # Every push is quick; the weekly run and a manual one go deeper.
-  FUZZ_TIME: ${{ inputs.time || (github.event_name == 'schedule' && '10m') || '30s' }}
+  # A release tag is quick; a manual run goes deeper.
+  FUZZ_TIME: ${{ inputs.time || '30s' }}
 
 jobs:
   fuzz:

@@ -32,7 +32,7 @@ export UMBELA_HOME="$(mktemp -d)"
 go test ./...
 ```
 
-They run on every push and pull request. Tests must not depend on files or paths of your computer: use `t.TempDir()`.
+They run on every release tag (`vX.Y.Z`). Tests must not depend on files or paths of your computer: use `t.TempDir()`.
 
 ## Pull requests
 
