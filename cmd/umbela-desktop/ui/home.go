@@ -83,6 +83,10 @@ func (u *ui) refreshSection() {
 
 // action is a card that explains a function and has the button that runs it.
 func action(title, description string, controls ...fyne.CanvasObject) fyne.CanvasObject {
-	content := append([]fyne.CanvasObject{heading(title, 16), wrapped(description)}, buttons(controls...))
-	return card(20, content...)
+	return setting(title, description, buttons(controls...))
+}
+
+// setting is a card with a title, what it is for and its content.
+func setting(title, description string, content ...fyne.CanvasObject) fyne.CanvasObject {
+	return card(20, append([]fyne.CanvasObject{heading(title, 16), wrapped(description)}, content...)...)
 }

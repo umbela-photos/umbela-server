@@ -10,6 +10,7 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/widget"
 
 	"umbela-server/internal/autostart"
@@ -26,83 +27,93 @@ func (u *ui) serverSection() []fyne.CanvasObject {
 
 	startup := widget.NewCheck("Start the server every time I log in", nil)
 	startup.Checked = autostart.Enabled(u.vault)
-	startup.OnChanged = u.setStartup
+	wasStartup := startup.Checked
+	saveStartup := primaryButton("Save", func() { u.setStartup(startup.Checked) })
+	saveStartup.Disable()
+	startup.OnChanged = func(on bool) {
+		if on == wasStartup {
+			saveStartup.Disable()
+		} else {
+			saveStartup.Enable()
+		}
+	}
 
-	oneHop := widget.NewCheck("One hop: faster, but the IP of this computer is not hidden", nil)
+	saveOneHop, oneHopChanged := u.saveButton("one-hop", strconv.FormatBool(settings.OneHopTor))
+	oneHop := widget.NewCheck("Use one hop", nil)
 	oneHop.Checked = settings.OneHopTor
+	oneHop.OnChanged = func(on bool) { oneHopChanged(strconv.FormatBool(on)) }
 
-	folder := settings.FilesDir
-	folderLabel := wrapped(folder)
+	saveFolder, folderChanged := u.saveButton("files-dir", settings.FilesDir)
+	folder := wrapped(settings.FilesDir)
+	folder.TextStyle.Bold = true
 	change := widget.NewButton("Change folder", func() {
 		u.pickFolder("Folder for new encrypted photos", func(path string) {
-			folder = path
-			folderLabel.SetText(path)
+			folder.SetText(path)
+			folderChanged(path)
 		})
 	})
-	old := ""
+	folderCard := []fyne.CanvasObject{folder}
 	if len(settings.OldFilesDirs) > 0 {
-		old = "Older photos are also read from " + strings.Join(settings.OldFilesDirs, ", ")
+		folderCard = append(folderCard, wrapped("Older photos are also read from "+strings.Join(settings.OldFilesDirs, ", ")))
 	}
+	folderCard = append(folderCard, buttons(change, saveFolder))
 
+	savePort, portChanged := u.saveButton("api-port", strconv.Itoa(settings.APIPort))
 	port := widget.NewEntry()
 	port.SetText(strconv.Itoa(settings.APIPort))
-
-	wasOneHop, wasFolder, wasPort := oneHop.Checked, folder, port.Text
-	save := primaryButton("Save", func() {
-		var changes [][2]string
-		if oneHop.Checked != wasOneHop {
-			changes = append(changes, [2]string{"one-hop", strconv.FormatBool(oneHop.Checked)})
-		}
-		if folder != wasFolder {
-			changes = append(changes, [2]string{"files-dir", folder})
-		}
-		if port.Text != wasPort {
-			changes = append(changes, [2]string{"api-port", strings.TrimSpace(port.Text)})
-		}
-		if len(changes) == 0 {
-			return
-		}
-		u.whenStopped(func() { u.saveSettings(changes) })
-	})
-
-	settingsCard := []fyne.CanvasObject{
-		heading("Settings", 16),
-		oneHop,
-		widget.NewLabel("Folder for new photos. The ones you have stay where they are."),
-		container.NewBorder(nil, nil, nil, change, folderLabel),
-	}
-	if old != "" {
-		settingsCard = append(settingsCard, wrapped(old))
-	}
-	settingsCard = append(settingsCard,
-		widget.NewLabel("Local port. If it is taken, the next free one is used."),
-		port,
-		buttons(save),
-	)
+	port.OnChanged = func(value string) { portChanged(strings.TrimSpace(value)) }
+	narrowPort := container.NewGridWrap(fyne.NewSize(140, port.MinSize().Height), port)
 
 	reset := widget.NewButton("Reset server identity", u.freshStart)
 	reset.Importance = widget.DangerImportance
-	return []fyne.CanvasObject{
-		card(20, heading("Start at login", 16), startup),
-		card(20, settingsCard...),
+
+	cards := container.New(layout.NewCustomPaddedVBoxLayout(20),
+		action("Start at login",
+			"The server starts by itself, without you opening this window.",
+			startup, saveStartup),
+		action("Connection",
+			"With one hop your phone connects faster, but the IP address of this computer is not hidden.",
+			oneHop, saveOneHop),
+		setting("Photos folder",
+			"Where new encrypted photos are stored. The ones you already have stay where they are.",
+			folderCard...),
+		action("Local port",
+			"Used only inside this computer. If it is taken, the next free one is used.",
+			narrowPort, savePort),
 		action("Reset server identity",
 			"New .onion address and server keys, and every paired phone is forgotten. Your photos are not touched.",
 			reset),
+	)
+	return []fyne.CanvasObject{cards}
+}
+
+// saveButton saves one setting. It is off until changed gets another value.
+func (u *ui) saveButton(name, saved string) (button *widget.Button, changed func(value string)) {
+	value := saved
+	button = primaryButton("Save", func() {
+		u.whenStopped(func() { u.saveSetting(name, value) })
+	})
+	button.Disable()
+	return button, func(v string) {
+		value = v
+		if value == saved {
+			button.Disable()
+		} else {
+			button.Enable()
+		}
 	}
 }
 
-func (u *ui) saveSettings(changes [][2]string) {
+func (u *ui) saveSetting(name, value string) {
 	settings, err := core.LoadSettings(u.vault, u.kek)
 	if err != nil {
 		u.showError(err)
 		return
 	}
 	defer settings.Close()
-	for _, change := range changes {
-		if err := settings.Set(change[0], change[1]); err != nil {
-			u.showError(err)
-			return
-		}
+	if err := settings.Set(name, value); err != nil {
+		u.showError(err)
+		return
 	}
 	u.refreshSection()
 	dialog.ShowInformation("Saved", "Your settings were saved.", u.win)
